@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="eu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polea bidezko transmisioa: animazioa</title>
+<style>
+:root{--bg:#eef2f4;--tx:#17252e;--pan:#fff;--p1:#1f5f8b;--p2:#a8481c;--uhala:#4a555c}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111a20;--tx:#e4edf2;--pan:#1b2830;--p1:#6bb3e0;--p2:#f0905a;--uhala:#b4c0c8}}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:24px 16px}
+h1{margin:0 0 16px}
+svg{width:100%;background:var(--pan);border-radius:8px}
+label{display:block;margin:12px 0}
+input{width:100%}
+button{font:inherit;padding:8px 20px}
+dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;border-top:2px solid var(--uhala);padding-top:12px}
+dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<main>
+<h1>Polea bidezko transmisioa</h1>
+<svg viewBox="0 0 660 290" role="img" aria-label="Bi polea uhal batez lotuta">
+<g id="g1" fill="none" stroke="var(--p1)" stroke-width="8"></g>
+<g id="g2" fill="none" stroke="var(--p2)" stroke-width="8"></g>
+<path id="uhala" fill="none" stroke="var(--uhala)" stroke-width="7" stroke-dasharray="16 4"/>
+<text x="160" y="282" text-anchor="middle" fill="var(--p1)">1: eragilea</text>
+<text x="500" y="282" text-anchor="middle" fill="var(--p2)">2: eragindakoa</text>
+</svg>
+<p><button id="play"></button> Animazioa 10 aldiz motelduta dago.</p>
+<label style="color:var(--p1)">Eragilearen diametroa, d1: <b id="o_d1"></b><input id="d1" type="range" min="40" max="240" step="5" value="200"></label>
+<label style="color:var(--p2)">Eragindakoaren diametroa, d2: <b id="o_d2"></b><input id="d2" type="range" min="40" max="240" step="5" value="100"></label>
+<label>Eragilearen abiadura, n1: <b id="o_n1"></b><input id="n1" type="range" min="0" max="600" step="10" value="150"></label>
+<dl>
+<dt>Irteerako abiadura, n2 = n1 · d1 / d2</dt><dd id="n2"></dd>
+<dt>Transmisio-erlazioa, i = n2 / n1 = d1 / d2</dt><dd id="i"></dd>
+<dt>Sistema mota</dt><dd id="mota"></dd>
+<dt>Uhalaren abiadura, v = π · d1 · n1 / 60</dt><dd id="v"></dd>
+</dl>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const f = x => x.toLocaleString('eu', {maximumFractionDigits: 2});
+const X1 = 160, X2 = 500, Y = 140;
+let d1, d2, n1, a1 = 0, a2 = 0, s = 0, aurrekoa = null;
+let martxan = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function polea(x, r) {
+  let g = `<circle cx="${x}" cy="${Y}" r="${r}"/><circle cx="${x}" cy="${Y}" r="5"/>`;
+  for (let k = 0; k < 3; k++) {
+    const a = k * 2 * Math.PI / 3;
+    g += `<line x1="${x}" y1="${Y}" x2="${x + r * Math.cos(a)}" y2="${Y + r * Math.sin(a)}"/>`;
+  }
+  return g;
+}
+
+function biratu() {
+  $('g1').setAttribute('transform', `rotate(${a1} ${X1} ${Y})`);
+  $('g2').setAttribute('transform', `rotate(${a2} ${X2} ${Y})`);
+  $('uhala').style.strokeDashoffset = -s;
+}
+
+function eguneratu() {
+  d1 = +$('d1').value; d2 = +$('d2').value; n1 = +$('n1').value;
+  const r1 = d1 / 2, r2 = d2 / 2, i = d1 / d2;
+  // Uhalaren ukitzaileen angelua
+  const sb = (r1 - r2) / (X2 - X1), cb = Math.sqrt(1 - sb * sb);
+  const p = (x, r, z) => `${x + r * sb} ${Y + z * r * cb}`;
+  $('uhala').setAttribute('d', `M${p(X1, r1, -1)} L${p(X2, r2, -1)} A${r2} ${r2} 0 ${+(sb < 0)} 1 ${p(X2, r2, 1)} L${p(X1, r1, 1)} A${r1} ${r1} 0 ${+(sb > 0)} 1 ${p(X1, r1, -1)}`);
+  $('g1').innerHTML = polea(X1, r1); $('g2').innerHTML = polea(X2, r2);
+  $('o_d1').textContent = d1 + ' mm'; $('o_d2').textContent = d2 + ' mm'; $('o_n1').textContent = n1 + ' bira/min';
+  $('n2').textContent = f(n1 * i) + ' bira/min';
+  $('i').textContent = f(i);
+  $('mota').textContent = i > 1 ? 'Biderkatzailea' : i < 1 ? 'Murriztailea' : 'Abiadura mantentzen du';
+  $('v').textContent = f(Math.PI * d1 * n1 / 60000) + ' m/s';
+  biratu();
+}
+
+function urratsa(t) {
+  const dt = aurrekoa === null ? 0 : Math.min((t - aurrekoa) / 1000, 0.05);
+  aurrekoa = t;
+  if (martxan) {
+    const da = n1 * 6 * dt / 10; // graduak
+    a1 = (a1 + da) % 360;
+    a2 = (a2 + da * d1 / d2) % 360;
+    s = (s + da * Math.PI / 180 * d1 / 2) % 20;
+    biratu();
+  }
+  requestAnimationFrame(urratsa);
+}
+
+const botoia = () => $('play').textContent = martxan ? 'Gelditu' : 'Abiarazi';
+$('play').onclick = () => { martxan = !martxan; botoia(); };
+document.querySelectorAll('input').forEach(e => e.addEventListener('input', eguneratu));
+botoia(); eguneratu(); requestAnimationFrame(urratsa);
+</script>
+</body>
+</html>
